@@ -2858,6 +2858,18 @@ function _zipStore(files){
   end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,offset,true);
   return new Blob(parts.concat(central,[new Uint8Array(end.buffer)]),{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
 }
+function _jpegSize(u8){
+  let i=2;
+  while(i+9<u8.length){
+    if(u8[i]!==0xFF){ i++; continue; }
+    const mk=u8[i+1];
+    if(mk===0xFF){ i++; continue; }
+    if(mk>=0xC0&&mk<=0xCF&&mk!==0xC4&&mk!==0xC8&&mk!==0xCC) return {h:(u8[i+5]<<8)|u8[i+6], w:(u8[i+7]<<8)|u8[i+8]};
+    if(mk===0xD8||mk===0x01||(mk>=0xD0&&mk<=0xD7)){ i+=2; continue; }
+    i+=2+((u8[i+2]<<8)|u8[i+3]);
+  }
+  return null;
+}
 function _docxBuild(html){
   const esc2=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const media=[],mrels=[];
@@ -2866,18 +2878,18 @@ function _docxBuild(html){
   const run=(t,o)=>'<w:r>'+rpr(o||{})+'<w:t xml:space="preserve">'+esc2(t)+'</w:t></w:r>';
   const para=(inner,o)=>{o=o||{};return '<w:p><w:pPr>'+(o.border?'<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="2" w:color="'+o.border+'"/></w:pBdr>':'')+'<w:bidi/><w:spacing w:before="'+(o.before||0)+'" w:after="'+(o.after===undefined?80:o.after)+'"/>'+(o.center?'<w:jc w:val="center"/>':'')+'</w:pPr>'+inner+'</w:p>';};
   function imgRun(el){
-    const m=/^data:image\/png;base64,(.+)$/.exec(el.getAttribute('src')||'');
+    const m=/^data:image\/(png|jpe?g);base64,(.+)$/i.exec(el.getAttribute('src')||''); const isJpg=!!m&&/^jpe?g$/i.test(m[1]); const ext=isJpg?'jpg':'png';
     if(!m) return '';
-    const bin=atob(m[1]),u8=new Uint8Array(bin.length);
+    const bin=atob(m[2]),u8=new Uint8Array(bin.length);
     for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
-    const pw=((u8[16]<<24)|(u8[17]<<16)|(u8[18]<<8)|u8[19])>>>0, ph=((u8[20]<<24)|(u8[21]<<16)|(u8[22]<<8)|u8[23])>>>0;
+    let pw,ph; if(isJpg){ const js=_jpegSize(u8); pw=js?js.w:0; ph=js?js.h:0; } else { pw=((u8[16]<<24)|(u8[17]<<16)|(u8[18]<<8)|u8[19])>>>0; ph=((u8[20]<<24)|(u8[21]<<16)|(u8[22]<<8)|u8[23])>>>0; }
     if(!pw||!ph) return '';
     let w=parseInt(el.getAttribute('width'),10)||pw; if(w>620) w=620;
-    const h=Math.round(w*ph/pw), n=media.length+1, rid='rIdImg'+n;
-    media.push({name:'word/media/image'+n+'.png',data:u8});
-    mrels.push('<Relationship Id="'+rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image'+n+'.png"/>');
+    if(Math.round(w*ph/pw)>560) w=Math.round(560*pw/ph); const h=Math.round(w*ph/pw), n=media.length+1, rid='rIdImg'+n;
+    media.push({name:'word/media/image'+n+'.'+ext,data:u8});
+    mrels.push('<Relationship Id="'+rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image'+n+'.'+ext+'"/>');
     const cx=w*9525, cy=h*9525;
-    return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+n+'" name="Picture '+n+'"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+n+'" name="image'+n+'.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+    return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+n+'" name="Picture '+n+'"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+n+'" name="image'+n+'.'+ext+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
   }
   function inl(node,o){
     let out='';
@@ -2902,9 +2914,22 @@ function _docxBuild(html){
     if(!rows.length) return '';
     const spanOf=c=>Math.max(1,parseInt(c.getAttribute('colspan'),10)||1);
     const nc=Math.max(...rows.map(r=>Array.from(r.cells).reduce((a,c)=>a+spanOf(c),0))), cw=Math.floor(9600/nc);
+    let cws=new Array(nc).fill(cw);
+    (function(){
+      const fc=Array.from(rows[0].cells);
+      if(fc.length!==nc||fc.some(c=>spanOf(c)!==1)) return;
+      const pc=fc.map(c=>{ const mm=/width\s*:\s*([\d.]+)\s*%/.exec(c.getAttribute('style')||''); return mm?parseFloat(mm[1]):0; });
+      const spec=pc.reduce((a,b)=>a+b,0), un=pc.filter(q=>!q).length;
+      if(!spec) return;
+      let wt=pc.slice();
+      if(un){ const rest=Math.max(100-spec,5*un); wt=pc.map(q=>q||rest/un); }
+      const tot=wt.reduce((a,b)=>a+b,0);
+      cws=wt.map(q=>Math.floor(9600*q/tot));
+    })();
+    const wAt=(from,sp)=>{ let t=0; for(let q=from;q<from+sp;q++) t+=cws[q]; return t; };
     let x='<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9600" w:type="dxa"/><w:tblBorders>'
       +['top','left','bottom','right','insideH','insideV'].map(s=>'<w:'+s+' w:val="'+(nb?'none':'single')+'" w:sz="4" w:space="0" w:color="'+(nb?'auto':bdc)+'"/>').join('')
-      +'</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+('<w:gridCol w:w="'+cw+'"/>').repeat(nc)+'</w:tblGrid>';
+      +'</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+cws.map(w=>'<w:gridCol w:w="'+w+'"/>').join('')+'</w:tblGrid>';
     rows.forEach(r=>{
       x+='<w:tr>';
       let used=0;
@@ -2912,10 +2937,10 @@ function _docxBuild(html){
         const sp=Math.min(spanOf(c),nc-used); if(sp<=0) return;
         const th=c.tagName==='TH';
         const inner=inl(c,{b:th,sz:24});
-        x+='<w:tc><w:tcPr><w:tcW w:w="'+(cw*sp)+'" w:type="dxa"/>'+(sp>1?'<w:gridSpan w:val="'+sp+'"/>':'')+(th?'<w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/>':'')+'</w:tcPr>'+para(inner,{after:0})+'</w:tc>';
+        x+='<w:tc><w:tcPr><w:tcW w:w="'+wAt(used,sp)+'" w:type="dxa"/>'+(sp>1?'<w:gridSpan w:val="'+sp+'"/>':'')+(th?'<w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/>':'')+'</w:tcPr>'+para(inner,{after:0})+'</w:tc>';
         used+=sp;
       });
-      for(;used<nc;used++) x+='<w:tc><w:tcPr><w:tcW w:w="'+cw+'" w:type="dxa"/></w:tcPr>'+para('',{after:0})+'</w:tc>';
+      for(;used<nc;used++) x+='<w:tc><w:tcPr><w:tcW w:w="'+cws[used]+'" w:type="dxa"/></w:tcPr>'+para('',{after:0})+'</w:tc>';
       x+='</w:tr>';
     });
     return x+'</w:tbl>';
@@ -2953,7 +2978,7 @@ function _docxBuild(html){
     +fp+'<w:fldChar w:fldCharType="begin"/></w:r>'+fp+'<w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>'+fp+'<w:fldChar w:fldCharType="separate"/></w:r>'+fp+'<w:t>1</w:t></w:r>'+fp+'<w:fldChar w:fldCharType="end"/></w:r>'
     +'</w:p></w:ftr>';
   const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  const ct=H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>';
+  const ct=H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>';
   const rootRels=H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
   const docRels=H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFtr1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'+mrels.join('')+'</Relationships>';
   const enc=new TextEncoder();
@@ -3097,6 +3122,57 @@ function exportFilteredRows(k){
   rows.sort((a,b)=>String(b.date||b.createdJ||'').localeCompare(String(a.date||a.createdJ||'')));
   return {rows:rows,info:info};
 }
+/* ---------- JSA: جدول کامل مراحل برای همه‌ی خروجی‌ها (چاپ / Word / PDF / گزارش جامع) ---------- */
+function jsaNl(v){ return esc(v==null?'':v).replace(/\r?\n/g,'<br>'); }
+function jsaWorst(steps){
+  const ord={'کم':1,'متوسط':2,'بالا':3,'بحرانی':4}; let w='';
+  (steps||[]).forEach(s=>{ if((ord[s.risk]||0)>(ord[w]||0)) w=s.risk; });
+  return w;
+}
+function jsaStepsTableHTML(r){
+  const steps=(r&&r.steps)||[];
+  if(!steps.length) return '<p>مرحله‌ای ثبت نشده است.</p>';
+  let h='<table><thead><tr><th style="width:6%">#</th><th style="width:24%">مرحله شغلی</th><th style="width:28%">خطرات / حوادث محتمل</th><th style="width:28%">اقدامات کنترلی</th><th style="width:14%">سطح ریسک</th></tr></thead><tbody>';
+  steps.forEach((s,i)=>{ h+='<tr><td>'+nd(i+1)+'</td><td>'+(jsaNl(s.step)||'—')+'</td><td>'+(jsaNl(s.hazard)||'—')+'</td><td>'+(jsaNl(s.ctrl)||'—')+'</td><td>'+esc(s.risk||'—')+'</td></tr>'; });
+  return h+'</tbody></table>';
+}
+function jsaDocHTML(r){
+  const M=MODS.jsa, steps=r.steps||[], worst=jsaWorst(steps);
+  let h='<table><tbody><tr><th style="width:30%">کد</th><td>'+esc(r.id)+'</td></tr>';
+  M.fields.forEach(f=>{ const v=r[f.k]; if(v===undefined||v===null||v==='') return; h+='<tr><th style="width:30%">'+esc(f.l)+'</th><td>'+jsaNl(v)+'</td></tr>'; });
+  if(r.status) h+='<tr><th>وضعیت</th><td>'+esc(r.status)+'</td></tr>';
+  h+='<tr><th>تعداد مراحل</th><td>'+nd(steps.length)+'</td></tr>';
+  if(worst) h+='<tr><th>بالاترین سطح ریسک</th><td>'+esc(worst)+'</td></tr>';
+  h+='</tbody></table>';
+  return h+'<h3>مراحل شغلی، خطرات و اقدامات کنترلی</h3>'+jsaStepsTableHTML(r);
+}
+function jsaBlankStepsHTML(n){
+  let h='<h2>🔧 مراحل شغلی، خطرات و اقدامات کنترلی</h2><table><thead><tr><th style="width:6%">#</th><th style="width:22%">مرحله شغلی</th><th style="width:26%">خطرات / حوادث محتمل</th><th style="width:26%">اقدامات کنترلی</th><th style="width:20%">سطح ریسک</th></tr></thead><tbody>';
+  for(let i=1;i<=(n||8);i++) h+='<tr><td>'+nd(i)+'</td><td>&nbsp;<br>&nbsp;</td><td>&nbsp;<br>&nbsp;</td><td>&nbsp;<br>&nbsp;</td><td>'+blankOpts(['کم','متوسط','بالا','بحرانی'])+'</td></tr>';
+  return h+'</tbody></table>';
+}
+/* تحلیل حادثه (فیش‌بون، ۵ چرا، ۴M و نتیجه) برای خروجی چاپ/Word/PDF؛ برای نقش «پرسنل اجرایی» نمایش داده نمی‌شود */
+function incAnalysesExportHTML(r){
+  if(!r||!r.analyses||!me||me.role==='worker') return '';
+  const a=normalizeAnalyses(r.analyses); let h='';
+  const fish=FISH_BRANCHES.filter(b=>String(a.fishbone[b.key]||'').trim());
+  if(fish.length){
+    h+='<h2>🐟 فیش‌بون (استخوان ماهی)</h2><table><thead><tr><th style="width:25%">شاخه</th><th>علت‌های احتمالی</th></tr></thead><tbody>';
+    fish.forEach(b=>{ h+='<tr><td>'+esc(b.name)+'</td><td>'+jsaNl(a.fishbone[b.key])+'</td></tr>'; });
+    h+='</tbody></table>';
+  }
+  const why=a.why||{}; let wr='';
+  for(let i=1;i<=5;i++){ if(String(why['w'+i]||'').trim()) wr+='<tr><td>چرا '+nd(i)+'؟</td><td>'+jsaNl(why['w'+i])+'</td></tr>'; }
+  if(String(why.root||'').trim()) wr+='<tr><td>🌳 ریشه نهایی</td><td><b>'+jsaNl(why.root)+'</b></td></tr>';
+  if(wr) h+='<h2>🔁 تحلیل ریشه‌ای (۵ چرا)</h2><table><tbody>'+wr+'</tbody></table>';
+  const m4l={man:'نیروی انسانی (Man)',machine:'ماشین (Machine)',material:'مواد (Material)',method:'روش (Method)'}; let mr='';
+  Object.keys(m4l).forEach(k2=>{ if(String((a.m4m||{})[k2]||'').trim()) mr+='<tr><td>'+m4l[k2]+'</td><td>'+jsaNl(a.m4m[k2])+'</td></tr>'; });
+  if(mr) h+='<h2>🧩 تحلیل ۴M</h2><table><tbody>'+mr+'</tbody></table>';
+  const rs=a.result||{}, rl=[['rootCause','🎯 علت ریشه‌ای (نتیجه ۴M)'],['corrective','✅ اقدام اصلاحی'],['preventive','🛡️ اقدام پیشگیرانه']]; let rr='';
+  rl.forEach(x=>{ if(String(rs[x[0]]||'').trim()) rr+='<tr><td>'+x[1]+'</td><td>'+jsaNl(rs[x[0]])+'</td></tr>'; });
+  if(rr) h+='<h2>🎯 نتیجه تحلیل</h2><table><tbody>'+rr+'</tbody></table>';
+  return h;
+}
 function buildModuleReport(k,rowsOverride){
   const M=MODS[k];
   if(!M) return '<p>ماژول یافت نشد.</p>';
@@ -3104,9 +3180,13 @@ function buildModuleReport(k,rowsOverride){
   if(!rows.length) return '<p style="color:#999">'+(rowsOverride?'موردی با این فیلتر یافت نشد.':'موردی ثبت نشده است.')+'</p>';
   let h='<table><thead><tr>'+colsOf(k).map(c=>'<th>'+esc(colLabel(k,c))+'</th>').join('')+(M.status?'<th>وضعیت</th>':'')+'</tr></thead><tbody>';
   rows.forEach(r=>{
-    h+='<tr>'+colsOf(k).map(c=>'<td>'+(stripHtml(fmtCell(k,r,c))||'—')+'</td>').join('')+(M.status?'<td>'+(r.status||'—')+'</td>':'')+'</tr>';
+    h+='<tr>'+colsOf(k).map(c=>'<td>'+(stripHtml(fmtCell(k,r,c))||'—')+'</td>').join('')+(M.status?'<td>'+esc(r.status||'—')+'</td>':'')+'</tr>';
   });
   h+='</tbody></table>';
+  if(k==='jsa'){
+    h+='<h2>جزئیات کامل هر JSA</h2>';
+    rows.forEach(r=>{ h+='<h3>'+esc(r.id)+' — '+esc(r.job||'')+'</h3>'+jsaDocHTML(r); });
+  }
   return h;
 }
 function exportModuleTable(k,format){
@@ -3252,6 +3332,12 @@ function exportRecord(k,id,format){
     h+='<tr><th style="width:30%">'+esc(f.l)+'</th><td>'+out+'</td></tr>';
   });
   h+='</tbody></table>';
+  if(k==='jsa'){
+    const wst=jsaWorst(r.steps);
+    h+='<h2>🔧 مراحل شغلی، خطرات و اقدامات کنترلی</h2><p>تعداد مراحل: <b>'+nd((r.steps||[]).length)+'</b>'+(wst?' — بالاترین سطح ریسک: <b>'+esc(wst)+'</b>':'')+'</p>'+jsaStepsTableHTML(r);
+  }
+  if(k==='incidents') h+=incAnalysesExportHTML(r);
+  if(k==='unsafe'&&safeImg(r.photo)) h+='<h2>🖼️ عکس آنومالی</h2><p><img src="'+safeImg(r.photo)+'" alt="عکس" style="max-width:100%;max-height:320px"></p>';
   if(hasSigns(r.signs)) h+=signDisplayHTML(r.signs);
   const fn='HSE-'+r.id+'-'+todayJ().replace(/\//g,'-');
   if(format==='print') printHTML(h,fn); else if(format==='word') exportWord(h,fn); else exportPDF(h,fn);
@@ -3294,6 +3380,7 @@ function blankFormHTML(k){
   if((M.fields||[]).some(f=>f.t==='tplsel')){
     Object.keys(TPLS).forEach(tk=>{ h+='<h2>📋 '+esc(TPLS[tk].t)+'</h2>'+blankChecklistTable(TPLS[tk].items); });
   }
+  if(k==='jsa') h+=jsaBlankStepsHTML(8);
   h+='<h2>امضاها</h2>'+blankSignHTML();
   return h;
 }
@@ -3730,7 +3817,7 @@ function saveForm(k,id){
  if(k==='lec'){const L=+rec.L||0,E=+rec.E||0,C=+rec.C||0;rec.score=Math.round(L*E*C*100)/100;rec.level=lecLevel(rec.score);}
  if(k==='jsa'){
    saveJsaValuesFromDom();
-   const steps=_jsaSteps.filter(s=>(s.step||'').trim()||(s.hazard||'').trim());
+   const steps=_jsaSteps.filter(s=>(s.step||'').trim()||(s.hazard||'').trim()||(s.ctrl||'').trim());
    if(!steps.length){bad=bad||'حداقل یک مرحله شغلی'}else rec.steps=steps;
  }
  collectSignature(rec);
@@ -5987,13 +6074,18 @@ function openDetail(k,id){
      Object.keys(m4labels).forEach(k2=>{ if(a.m4m[k2]) h+='<tr><td>'+m4labels[k2]+'</td><td>'+esc(a.m4m[k2])+'</td></tr>'; });
      h+='</tbody></table></div>';
    }
+   if(a.result && (a.result.rootCause||a.result.corrective||a.result.preventive)){
+     h+='<div style="font-weight:700;font-size:12.5px;color:var(--pri2);margin:8px 0 4px">🎯 نتیجه تحلیل</div><div class="tscroll"><table class="tbl"><tbody>';
+     [['rootCause','🎯 علت ریشه‌ای (نتیجه ۴M)'],['corrective','✅ اقدام اصلاحی'],['preventive','🛡️ اقدام پیشگیرانه']].forEach(x=>{ if(a.result[x[0]]) h+='<tr><td>'+x[1]+'</td><td>'+jsaNl(a.result[x[0]])+'</td></tr>'; });
+     h+='</tbody></table></div>';
+   }
  }
  if(k==='jsa'&&r.steps&&r.steps.length){
   h+='<h4 class="msh">🔧 مراحل شغلی (JSA)</h4>';
   h+='<div class="tscroll"><table class="tbl"><thead><tr><th>#</th><th>مرحله</th><th>خطرات</th><th>اقدام کنترلی</th><th>سطح ریسک</th></tr></thead><tbody>';
   r.steps.forEach((s,i)=>{
     const cls={کم:'b-ok',متوسط:'b-warn',بالا:'b-org',بحرانی:'b-bad'}[s.risk]||'b-mut';
-    h+='<tr><td>'+nd(i+1)+'</td><td>'+esc(s.step||'')+'</td><td>'+esc(s.hazard||'')+'</td><td>'+esc(s.ctrl||'')+'</td><td><span class="chip '+cls+'">'+esc(s.risk||'—')+'</span></td></tr>';
+    h+='<tr><td>'+nd(i+1)+'</td><td>'+jsaNl(s.step||'')+'</td><td>'+jsaNl(s.hazard||'')+'</td><td>'+jsaNl(s.ctrl||'')+'</td><td><span class="chip '+cls+'">'+esc(s.risk||'—')+'</span></td></tr>';
   });
   h+='</tbody></table></div>';
  }
@@ -6876,7 +6968,7 @@ function aiNormalize(obj){
         L:snap(r.L,LL,'1','احتمال (L)',warn),E:snap(r.E,LE,'3','مواجهه (E)',warn),C:snap(r.C,LC,'3','پیامد (C)',warn),ctrl:aiTxt(r.ctrl),action:aiTxt(r.action)}});
     }else{
       const job=aiTxt(r.job||r.activity||r.act);
-      const steps=arr(r.steps).filter(x=>x&&typeof x==='object').map(x=>({step:aiTxt(x.step),hazard:aiTxt(x.hazard),ctrl:aiTxt(x.ctrl),risk:aiMatch(x.risk,AI_JLV)||'متوسط'})).filter(x=>x.step||x.hazard);
+      const steps=arr(r.steps).filter(x=>x&&typeof x==='object').map(x=>({step:aiTxt(x.step),hazard:aiTxt(x.hazard),ctrl:aiTxt(x.ctrl),risk:aiMatch(x.risk,AI_JLV)||'متوسط'})).filter(x=>x.step||x.hazard||x.ctrl);
       if(!job||!steps.length){skipped++;return}
       const c=common(r,warn,true);
       items.push({k:'jsa',sel:true,done:'',warn,d:{domain:c.domain,area:c.area,areaRaw:c.areaRaw,job,ppe:aiTxt(r.ppe),tools:aiTxt(r.tools),note:aiTxt(r.note),steps}});
