@@ -291,6 +291,11 @@ html{-webkit-text-size-adjust:100%}
 .ana-auto{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
 #anaAutoNote{font-size:12px;color:var(--pri2)}
 [data-auto="1"]{background:var(--t-or)!important}
+.rw-sec{padding:12px}.rw-sh{display:flex;gap:6px;align-items:center;margin-bottom:6px}.rw-sh .in{flex:1;font-weight:700}
+.rw-num{background:var(--pri);color:#fff;border-radius:8px;min-width:26px;text-align:center;font-weight:800;padding:2px 0}
+.rw-hint{font-size:12px;color:var(--mut);margin-bottom:6px}.rw-sec textarea{width:100%;line-height:2}
+.rw-paper{padding:22px;line-height:2}.rw-paper h1{font-size:19px;color:var(--pri2);border-bottom:2px solid var(--pri);padding-bottom:6px;margin-bottom:8px}.rw-paper h2{font-size:15px;margin:14px 0 6px;border-bottom:1px solid var(--line);padding-bottom:3px}
+.rw-paper table{width:100%;border-collapse:collapse;margin:8px 0}.rw-paper th,.rw-paper td{border:1px solid var(--line);padding:5px 8px;text-align:right;vertical-align:top}.rw-paper th{background:var(--surf)}.rw-paper ul,.rw-paper ol{padding-right:22px}
 .ana-panel{display:none}
 .ana-panel.on{display:block}
 .fishbone-wrap{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}
@@ -1227,7 +1232,8 @@ function defaultPerms(){
     scores:{view:['expert','manager']},
     settings:{view:['expert','manager']},
     trends:{view:['expert','manager']},
-    aiimg:{view:['expert','manager']}
+    aiimg:{view:['expert','manager']},
+    rptwrite:{view:['expert','manager']}
   };
   Object.keys(specialMods).forEach(k=>{
     p[k]={};
@@ -1308,7 +1314,7 @@ Object.keys(data).forEach(k=>{const v=data[k]; if(v&&typeof v==='object') Object
   const arrayKeys = ['personnel','incidents','unsafe','actions','risks','fmea','jsa','lec',
     'inspections','ptw','ppeCat','ppeTx','trainings','hours','healthExp','medical',
     'envWaste','envMon','chem','contacts','drills','emgEquip','toolbox','tbm','bbs',
-    'audits','docs','announce','areas','scoreArch','s5','loto','moc','equipCert','confined','heightWork','siteVisit','legalReport','legalReg'];
+    'audits','docs','announce','areas','scoreArch','s5','loto','moc','equipCert','confined','heightWork','siteVisit','legalReport','legalReg','rptDocs'];
   arrayKeys.forEach(key => {
     if (data[key] === undefined || data[key] === null) {
       data[key] = [];
@@ -1391,7 +1397,7 @@ let _cloudConnected = false;
 const SAVE_DEBOUNCE_MS = 800;
 const RETRY_DELAYS = [1000, 3000, 8000, 20000, 60000];
 
-const RECORD_MODS=['personnel','incidents','unsafe','actions','risks','fmea','jsa','lec','inspections','ptw','ppeCat','ppeTx','trainings','hours','healthExp','medical','envWaste','envMon','chem','contacts','drills','emgEquip','toolbox','tbm','bbs','audits','docs','announce','s5','loto','moc','equipCert','confined','heightWork','siteVisit','legalReport','legalReg'];
+const RECORD_MODS=['personnel','incidents','unsafe','actions','risks','fmea','jsa','lec','inspections','ptw','ppeCat','ppeTx','trainings','hours','healthExp','medical','envWaste','envMon','chem','contacts','drills','emgEquip','toolbox','tbm','bbs','audits','docs','announce','s5','loto','moc','equipCert','confined','heightWork','siteVisit','legalReport','legalReg','rptDocs'];
 let _seqCounter = 0;
 let _dirtyRecs = {};
 
@@ -1809,7 +1815,7 @@ document.addEventListener('scroll',function(){calRepos()},true);
 const P=()=>db.personnel.map(x=>x.name);
 const PPEI=()=>db.ppeCat.map(x=>x.item);
 const AR=()=>L('AREAS0');
-const PF={siteVisit:'SVT',incidents:'INC',unsafe:'UNS',actions:'ACT',risks:'RSK',fmea:'FMA',jsa:'JSA',lec:'LEC',inspections:'INS',ptw:'PTW',ppeCat:'PPE',ppeTx:'PIT',trainings:'TRN',hours:'HRS',healthExp:'EXP',medical:'MED',envWaste:'WST',envMon:'EMN',chem:'CHM',contacts:'CTC',drills:'DRL',emgEquip:'EQP',toolbox:'TBT',tbm:'TBM',bbs:'BBS',audits:'AUD',docs:'DOC',announce:'ANN',s5:'S5',loto:'LOT',moc:'MOC',equipCert:'CRT',confined:'CSP',heightWork:'HGT',legalReport:'LRP',legalReg:'LRG'};
+const PF={siteVisit:'SVT',incidents:'INC',unsafe:'UNS',actions:'ACT',risks:'RSK',fmea:'FMA',jsa:'JSA',lec:'LEC',inspections:'INS',ptw:'PTW',ppeCat:'PPE',ppeTx:'PIT',trainings:'TRN',hours:'HRS',healthExp:'EXP',medical:'MED',envWaste:'WST',envMon:'EMN',chem:'CHM',contacts:'CTC',drills:'DRL',emgEquip:'EQP',toolbox:'TBT',tbm:'TBM',bbs:'BBS',audits:'AUD',docs:'DOC',announce:'ANN',s5:'S5',loto:'LOT',moc:'MOC',equipCert:'CRT',confined:'CSP',heightWork:'HGT',legalReport:'LRP',legalReg:'LRG',rptDocs:'RPT'};
 
 /* ---------- چک‌لیست‌های بازرسی ---------- */
 let TPLS={};
@@ -4694,6 +4700,7 @@ function allModulesForPerms(){
  mods.push({key:'scores', label:'امتیاز پرسنل اجراییان', icon:'🏅', group:'صفحات ویژه'});
  mods.push({key:'settings', label:'تنظیمات', icon:'⚙️', group:'صفحات ویژه'});
  mods.push({key:'aiimg', label:'تحلیل عکس با هوش مصنوعی', icon:'🤖', group:'صفحات ویژه'});
+ mods.push({key:'rptwrite', label:'گزارش‌نویسی', icon:'📝', group:'صفحات ویژه'});
  return mods;
 }
 function permsPage(){
@@ -5244,7 +5251,7 @@ function annChip(p){return chip(p||'عادی',({'فوری':'b-bad','مهم':'b-w
    ثبت کارشناس ایمنی: فقط مدیریت
    ثبت مدیریت: بدون نیاز به تایید */
 const ROLE_FA={worker:'پرسنل اجرایی',expert:'کارشناس ایمنی',manager:'مدیریت'};
-const APPR_EXCLUDE=['personnel','areas','ptw','scoreArch'];
+const APPR_EXCLUDE=['personnel','areas','ptw','scoreArch','rptDocs'];
 const APPR_MODS=RECORD_MODS.filter(k=>APPR_EXCLUDE.indexOf(k)<0);
 function roleName(r){ return ROLE_FA[r]||r; }
 function roleOfName(n){ const p=(db&&db.personnel||[]).find(x=>x.name===n); return p?p.role:'worker'; }
@@ -7423,6 +7430,205 @@ function aiImgPage(){
   return h;
 }
 
+/* ============================================================
+   گزارش‌نویسی — قالب‌های استاندارد گزارش HSE با خروجی چاپ / Word / PDF
+============================================================ */
+const _rx=(k,t,h)=>({k:k,type:'txt',t:t,h:h,v:''});
+const _rt=(k,t,h,c)=>({k:k,type:'tbl',t:t,h:h,cols:c,rows:[0,1,2].map(()=>c.map(()=>''))});
+const RW_ACT=['اقدام','نوع','مسئول','مهلت','اولویت'];
+const RW_T={
+ incident:{n:'گزارش حادثه / شبه‌حادثه',i:'🚨',d:'بررسی و تحلیل حادثه تا اقدام اصلاحی',S:()=>[
+  _rx('sum','خلاصه مدیریتی','۳ تا ۵ خط: چه شد، پیامد چه بود، علت اصلی و مهم‌ترین اقدام'),
+  _rx('scope','هدف و دامنه','هدف گزارش و محدودهٔ بررسی (افراد، تجهیز، فرایند)'),
+  _rx('desc','شرح رویداد','زمان، مکان، افراد، تجهیز و توالی وقایع؛ فقط واقعیت، بدون قضاوت'),
+  _rt('time','جدول زمانی وقایع','به ترتیب زمان',['ساعت','رویداد','منبع/شاهد']),
+  _rx('cons','پیامدها و خسارات','جراحت، خسارت مالی، توقف تولید، اثر محیطی'),
+  _rx('imm','اقدامات فوری انجام‌شده','کنترل صحنه، کمک‌های اولیه، اطلاع‌رسانی'),
+  _rx('ana','تحلیل علل','خلاصهٔ فیش‌بون و ۵ چرا'),
+  _rx('root','علت ریشه‌ای','علت یا علل ریشه‌ای نهایی'),
+  _rt('act','برنامهٔ اقدامات اصلاحی و پیشگیرانه','هر اقدام یک مسئول و یک مهلت',RW_ACT),
+  _rx('less','درس‌آموخته‌ها','نکاتی که باید به سایر واحدها ابلاغ شود'),
+  _rx('concl','نتیجه‌گیری','جمع‌بندی و وضعیت نهایی'),
+  _rx('att','پیوست‌ها','فهرست عکس‌ها، مدارک و فرم‌های مرتبط')]},
+ inspect:{n:'گزارش بازرسی و بازدید ایمنی',i:'🔍',d:'یافته‌ها، سطح خطر و توصیه‌ها',S:()=>[
+  _rx('sum','خلاصه مدیریتی','نتیجهٔ کلی بازرسی در چند خط'),
+  _rx('scope','هدف و دامنه','محل، تجهیز و فعالیت‌های بازرسی‌شده'),
+  _rx('meth','روش بازرسی','چک‌لیست، مشاهده، مصاحبه، اندازه‌گیری'),
+  _rt('find','یافته‌ها (مغایرت‌ها)','هر یافته با سطح خطر',['محل / تجهیز','یافته','سطح خطر','توصیه']),
+  _rx('good','نقاط قوت','موارد مطلوب و قابل تقدیر'),
+  _rt('act','برنامهٔ اقدامات','',RW_ACT),
+  _rx('concl','نتیجه‌گیری','')]},
+ periodic:{n:'گزارش دوره‌ای عملکرد HSE',i:'📈',d:'ماهانه / فصلی برای مدیریت',S:()=>[
+  _rx('sum','خلاصه مدیریتی','مهم‌ترین دستاوردها و نگرانی‌های دوره'),
+  _rt('kpi','شاخص‌های عملکرد','',['شاخص','هدف','عملکرد','وضعیت']),
+  _rx('inc','حوادث و شبه‌حادثه‌ها','تعداد، نوع، علل اصلی'),
+  _rx('uns','آنومالی‌ها و اقدامات اصلاحی','ثبت‌شده، بسته‌شده، معوق'),
+  _rx('trn','آموزش و فرهنگ ایمنی','دوره‌ها، توولباکس، BBS'),
+  _rx('ins','بازرسی‌ها و ممیزی‌ها',''),
+  _rx('chal','چالش‌ها و ریسک‌های پیش‌رو',''),
+  _rt('plan','برنامهٔ دورهٔ آینده','',['فعالیت','مسئول','مهلت']),
+  _rx('concl','نتیجه‌گیری','')]},
+ audit:{n:'گزارش ممیزی',i:'✅',d:'عدم‌انطباق‌ها و اقدامات اصلاحی',S:()=>[
+  _rx('sum','خلاصه مدیریتی',''),
+  _rx('scope','دامنه و معیارهای ممیزی','استاندارد/الزام قانونی، واحدها، بازهٔ زمانی'),
+  _rx('meth','روش ممیزی','نمونه‌گیری، مصاحبه، مشاهده، بررسی مدارک'),
+  _rt('find','یافته‌ها','طبقه‌بندی: عدم‌انطباق عمده / جزئی / مشاهده',['بند / الزام','شرح یافته','طبقه‌بندی','شواهد']),
+  _rx('good','نقاط قوت',''),
+  _rt('act','برنامهٔ اقدامات اصلاحی','',RW_ACT),
+  _rx('concl','نتیجه‌گیری','')]},
+ general:{n:'گزارش عمومی / اداری',i:'📝',d:'ساختار ساده: مقدمه تا پیشنهادها',S:()=>[
+  _rx('intro','مقدمه و هدف',''),_rx('desc','شرح موضوع / اقدامات انجام‌شده',''),
+  _rx('find','یافته‌ها و تحلیل',''),_rx('concl','نتیجه‌گیری',''),_rx('rec','پیشنهادها','')]}
+};
+let _rw=null,_rwTab='edit';
+function rwNo(){
+ const yy=todayJ().slice(2,4),pre='RPT-'+yy+'-';let m=0;
+ (db.rptDocs||[]).forEach(r=>{if(r.no&&String(r.no).indexOf(pre)===0){const n=parseInt(String(r.no).split('-').pop(),10);if(n>m)m=n}});
+ return pre+String(m+1).padStart(3,'0');
+}
+function rwStart(tpl){
+ const T=RW_T[tpl];
+ _rw={id:null,tpl:tpl,title:'',no:rwNo(),date:todayJ(),area:'',ver:'۱',cls:'داخلی',status:'پیش‌نویس',author:me.name,reviewer:'',approver:'',dist:'',sections:T.S()};
+ _rwTab='edit';rwDraw();
+}
+function rwOpen(id){
+ const r=(db.rptDocs||[]).find(x=>x.id===id);if(!r)return;
+ _rw=JSON.parse(JSON.stringify(r));_rwTab='edit';rwDraw();
+}
+function rwDraw(){const c=$('#content');if(c)c.innerHTML=rwPage();window.scrollTo(0,0)}
+function rwClose(){
+ askConfirm('خروج از ویرایشگر؟ تغییرات ذخیره‌نشده از بین می‌رود.',function(){_rw=null;rwDraw()});
+}
+function rwCollect(){
+ if(!_rw||_rwTab!=='edit')return;
+ $$('#content [data-rwh]').forEach(e=>{_rw[e.dataset.rwh]=e.value});
+ $$('#content [data-rws]').forEach(e=>{const s=_rw.sections[+e.dataset.i];if(s)s[e.dataset.rws]=e.value});
+ $$('#content [data-rwk]').forEach(e=>{const s=_rw.sections[+e.dataset.i];if(s)s.cols[+e.dataset.c]=e.value});
+ $$('#content [data-rwc]').forEach(e=>{const s=_rw.sections[+e.dataset.i];if(s&&s.rows[+e.dataset.r])s.rows[+e.dataset.r][+e.dataset.c]=e.value});
+}
+function rwTab(t){rwCollect();_rwTab=t;rwDraw()}
+function rwMv(i,d){rwCollect();const a=_rw.sections,j=i+d;if(j<0||j>=a.length)return;const x=a[i];a[i]=a[j];a[j]=x;rwDraw()}
+function rwDel(i){rwCollect();askConfirm('این بخش حذف شود؟',function(){_rw.sections.splice(i,1);rwDraw()})}
+function rwAdd(type){rwCollect();_rw.sections.push(type==='tbl'?_rt('c'+Date.now(),'جدول جدید','',['عنوان','شرح','توضیحات']):_rx('c'+Date.now(),'بخش جدید',''));rwDraw()}
+function rwRow(i,d,r){rwCollect();const s=_rw.sections[i];if(d>0)s.rows.push(s.cols.map(()=>''));else if(s.rows.length>1)s.rows.splice(r,1);rwDraw()}
+function rwSel(key,arr,v){return '<select class="in" data-rwh="'+key+'"><option value="">— انتخاب —</option>'+arr.map(o=>'<option '+(String(v)===String(o)?'selected':'')+' value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select>'}
+function rwInp(key,v,cls,ro){return '<input class="in'+(cls||'')+'" data-rwh="'+key+'" value="'+esc(v||'')+'"'+(ro?' disabled':'')+'>'}
+function rwPage(){
+ curPage='rptwrite';
+ if(!_rw){
+  let h='<div class="ptitle"><h2>📝 گزارش‌نویسی</h2></div><div class="card"><div class="sechead">➕ گزارش جدید — قالب را انتخاب کنید</div><div class="grid3">';
+  Object.keys(RW_T).forEach(k=>{const T=RW_T[k];h+='<div class="lrole" style="cursor:pointer;text-align:right" onclick="rwStart(\''+k+'\')"><div class="ri">'+T.i+'</div><b>'+esc(T.n)+'</b><span>'+esc(T.d)+'</span></div>'});
+  h+='</div></div><div class="card"><div class="sechead">🗂️ گزارش‌های ذخیره‌شده</div>';
+  const L=(db.rptDocs||[]).slice().sort((a,b)=>String(b.createdJ).localeCompare(String(a.createdJ))||String(b.no).localeCompare(String(a.no)));
+  if(!L.length)h+='<div style="color:var(--mut);font-size:13px">هنوز گزارشی ذخیره نشده است.</div>';
+  else{h+='<div class="tscroll"><table class="tbl"><thead><tr><th>شماره</th><th>عنوان</th><th>نوع</th><th>تاریخ</th><th>وضعیت</th><th>تهیه‌کننده</th><th></th></tr></thead><tbody>';
+   L.forEach(r=>{const T=RW_T[r.tpl]||{n:'—'};h+='<tr><td>'+esc(r.no)+'</td><td>'+esc(r.title)+'</td><td>'+esc(T.n)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.status)+'</td><td>'+esc(r.author)+'</td><td><button class="btn ghost sm" onclick="rwOpen(\''+r.id+'\')">✏️ باز کردن</button>'+((me.role==='manager'||r.createdBy===me.name)?' <button class="ibtn" onclick="rwRemove(\''+r.id+'\')">🗑️</button>':'')+'</td></tr>'});
+   h+='</tbody></table></div>';}
+  return h+'</div>';
+ }
+ const d=_rw,T=RW_T[d.tpl]||{n:'گزارش',i:'📝'};
+ let h='<div class="ptitle"><h2>'+T.i+' '+esc(T.n)+'</h2><div class="toolbar"><button class="btn ghost" onclick="rwClose()">⬅️ بازگشت</button><button class="btn pri" onclick="rwSave()">💾 ذخیره</button>'
+  +'<button class="btn ghost" onclick="rwTab(\''+(_rwTab==='edit'?'view':'edit')+'\')">'+(_rwTab==='edit'?'👁️ پیش‌نمایش':'✍️ ویرایش')+'</button>'
+  +'<button class="btn ghost" onclick="rwOut(\'print\')">🖨️ چاپ</button><button class="btn ghost" onclick="rwOut(\'word\')">📄 Word</button><button class="btn ghost" onclick="rwOut(\'pdf\')">📕 PDF</button></div></div>';
+ if(_rwTab==='view')return h+'<div class="card rw-paper">'+HSE_LOGO_HTML+rwHTML(d)+'</div>';
+ h+='<div class="card"><div class="sechead">📋 مشخصات گزارش</div><div class="fgrid">'
+  +'<div class="ff wide"><label>عنوان گزارش <i>*</i></label>'+rwInp('title',d.title)+'</div>'
+  +'<div class="ff"><label>شماره گزارش</label>'+rwInp('no',d.no,'',1)+'</div>'
+  +'<div class="ff"><label>تاریخ</label>'+rwInp('date',d.date,' jdate')+'</div>'
+  +'<div class="ff"><label>محل / واحد</label>'+rwSel('area',AR(),d.area)+'</div>'
+  +'<div class="ff"><label>شمارهٔ ویرایش</label>'+rwInp('ver',d.ver)+'</div>'
+  +'<div class="ff"><label>طبقه‌بندی</label>'+rwSel('cls',['عادی','داخلی','محرمانه'],d.cls)+'</div>'
+  +'<div class="ff"><label>وضعیت</label>'+rwSel('status',['پیش‌نویس','در حال بازبینی','نهایی'],d.status)+'</div>'
+  +'<div class="ff"><label>تهیه‌کننده</label>'+rwInp('author',d.author)+'</div>'
+  +'<div class="ff"><label>بازبین</label>'+rwSel('reviewer',P(),d.reviewer)+'</div>'
+  +'<div class="ff"><label>تأییدکننده</label>'+rwSel('approver',P(),d.approver)+'</div>'
+  +'<div class="ff wide"><label>فهرست توزیع (گیرندگان گزارش)</label>'+rwInp('dist',d.dist)+'</div></div>';
+ if(d.tpl==='incident'){
+  const I=(db.incidents||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  h+='<div class="ff wide" style="margin-top:10px"><label>📥 درج خودکار از حادثهٔ ثبت‌شده در سامانه (شرح، تحلیل، علت ریشه‌ای، اقدامات)</label><div style="display:flex;gap:8px;flex-wrap:wrap"><select class="in" id="rwInc" style="flex:1;min-width:220px"><option value="">— انتخاب حادثه —</option>'+I.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.date+' — '+(r.title||r.type||''))+'</option>').join('')+'</select><button class="btn pri sm" onclick="rwImport()">درج</button></div></div>';
+ }
+ h+='</div>';
+ d.sections.forEach((s,i)=>{
+  h+='<div class="card rw-sec"><div class="rw-sh"><span class="rw-num">'+nd(i+1)+'</span><input class="in" data-rws="t" data-i="'+i+'" value="'+esc(s.t)+'"><button class="ibtn" onclick="rwMv('+i+',-1)">⬆️</button><button class="ibtn" onclick="rwMv('+i+',1)">⬇️</button><button class="ibtn" onclick="rwDel('+i+')">🗑️</button></div>';
+  if(s.h)h+='<div class="rw-hint">💡 '+esc(s.h)+'</div>';
+  if(s.type==='tbl'){
+   h+='<div class="tscroll"><table class="tbl"><thead><tr><th>#</th>'+s.cols.map((c,j)=>'<th><input class="in" data-rwk data-i="'+i+'" data-c="'+j+'" value="'+esc(c)+'"></th>').join('')+'<th></th></tr></thead><tbody>';
+   s.rows.forEach((r,ri)=>{h+='<tr><td>'+nd(ri+1)+'</td>'+r.map((v,j)=>'<td><input class="in" data-rwc data-i="'+i+'" data-r="'+ri+'" data-c="'+j+'" value="'+esc(v)+'"></td>').join('')+'<td><button class="ibtn" onclick="rwRow('+i+',-1,'+ri+')">✖</button></td></tr>'});
+   h+='</tbody></table></div><button class="btn ghost sm" style="margin-top:6px" onclick="rwRow('+i+',1)">➕ ردیف</button>';
+  }else h+='<textarea class="in" rows="5" data-rws="v" data-i="'+i+'" placeholder="متن این بخش... (برای فهرست، هر خط را با «- » شروع کنید)">'+esc(s.v)+'</textarea>';
+  h+='</div>';
+ });
+ return h+'<div class="toolbar"><button class="btn ghost" onclick="rwAdd(\'txt\')">➕ بخش متنی</button><button class="btn ghost" onclick="rwAdd(\'tbl\')">➕ جدول</button><span class="spacer"></span><button class="btn pri" onclick="rwSave()">💾 ذخیره</button></div>';
+}
+function _rwTxt(v){
+ const L=String(v||'').split('\n').map(x=>x.trim()).filter(Boolean);
+ if(!L.length)return '<p>—</p>';
+ let o='',ul=[];const fl=()=>{if(ul.length){o+='<ul>'+ul.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';ul=[]}};
+ L.forEach(x=>{if(/^[-•*]\s+/.test(x))ul.push(x.replace(/^[-•*]\s+/,''));else{fl();o+='<p>'+esc(x)+'</p>'}});
+ fl();return o;
+}
+function rwHTML(d){
+ const T=RW_T[d.tpl]||{n:''},c=(a,b)=>'<td>'+esc(b||'—')+'</td>';
+ let h='<h1>'+esc(d.title||'(بدون عنوان)')+'</h1><table><tbody>'
+  +'<tr><th>شماره گزارش</th>'+c(0,d.no)+'<th>تاریخ</th>'+c(0,d.date)+'</tr>'
+  +'<tr><th>نوع گزارش</th>'+c(0,T.n)+'<th>محل / واحد</th>'+c(0,d.area)+'</tr>'
+  +'<tr><th>ویرایش</th>'+c(0,d.ver)+'<th>طبقه‌بندی</th>'+c(0,d.cls)+'</tr>'
+  +'<tr><th>وضعیت</th>'+c(0,d.status)+'<th>توزیع</th>'+c(0,d.dist)+'</tr></tbody></table>';
+ h+='<h2>فهرست مطالب</h2><ol>'+d.sections.map(s=>'<li>'+esc(s.t)+'</li>').join('')+'</ol>';
+ d.sections.forEach((s,i)=>{
+  h+='<h2>'+nd(i+1)+'. '+esc(s.t)+'</h2>';
+  if(s.type==='tbl'){
+   const rows=(s.rows||[]).filter(r=>r.some(x=>String(x||'').trim()));
+   if(!rows.length)h+='<p>—</p>';
+   else h+='<table><thead><tr><th>#</th>'+s.cols.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,ri)=>'<tr><td>'+nd(ri+1)+'</td>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  }else h+=_rwTxt(s.v);
+ });
+ h+='<h2>تأییدیه‌ها</h2><table><thead><tr><th>نقش</th><th>نام</th><th>تاریخ</th><th>امضا</th></tr></thead><tbody>'
+  +[['تهیه‌کننده',d.author],['بازبین',d.reviewer],['تأییدکننده',d.approver]].map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1]||'')+'</td><td>&nbsp;</td><td>&nbsp;</td></tr>').join('')+'</tbody></table><div data-nosig="1"></div>';
+ return h;
+}
+function rwOut(kind){
+ rwCollect();const fn=(_rw.no||'RPT');
+ const h=rwHTML(_rw);
+ if(kind==='print')printHTML(h,_rw.title||fn);else if(kind==='word')exportWord(h,fn);else exportPDF(h,fn);
+}
+function rwSave(){
+ rwCollect();
+ if(!String(_rw.title||'').trim()){toast('⚠️ عنوان گزارش الزامی است');return}
+ if(!Array.isArray(db.rptDocs))db.rptDocs=[];
+ const rec=JSON.parse(JSON.stringify(_rw));
+ if(!rec.id){rec.id=uid('RPT');rec.createdBy=me.name;rec.createdById=me.id;rec.createdRole=me.role;rec.createdJ=todayJ();db.rptDocs.push(rec);_rw.id=rec.id}
+ else{const ix=db.rptDocs.findIndex(x=>x.id===rec.id);if(ix>=0){rec.createdBy=db.rptDocs[ix].createdBy;rec.createdJ=db.rptDocs[ix].createdJ;rec.createdById=db.rptDocs[ix].createdById;rec.createdRole=db.rptDocs[ix].createdRole;db.rptDocs[ix]=rec}else db.rptDocs.push(rec)}
+ rec._rev=Date.now()+'|'+me.name;
+ queueRec('rptDocs',rec.id);save();toast('✔ گزارش ذخیره شد');
+}
+function rwRemove(id){
+ askConfirm('این گزارش حذف شود؟',function(){db.rptDocs=(db.rptDocs||[]).filter(x=>x.id!==id);queueRec('rptDocs',id);save();toast('حذف شد');rwDraw()});
+}
+function rwImport(){
+ rwCollect();
+ const r=(db.incidents||[]).find(x=>x.id===($('#rwInc')||{}).value);
+ if(!r){toast('⚠️ ابتدا یک حادثه را انتخاب کنید');return}
+ const d=_rw,S=k=>d.sections.find(s=>s.k===k),set=(k,v)=>{const s=S(k);if(s&&v)s.v=v};
+ const a=r.analyses||{},ln=t=>String(t||'').split('\n').map(x=>x.trim().replace(/^([\d۰-۹]+[.)\-]|[-•*])\s*/,'')).filter(Boolean);
+ if(!d.title)d.title='گزارش '+(r.type||'حادثه')+' — '+(r.title||'');
+ d.date=r.date||d.date;d.area=r.area||d.area;
+ set('desc',(r.desc||r.title||'')+(r.time?'\nزمان وقوع: '+r.date+' ساعت '+r.time:''));
+ set('imm',r.immediate);
+ const cons=[];if(r.injured&&r.injured!=='خیر')cons.push('- آسیب‌دیده: '+r.injured+(r.bodyPart?' — عضو: '+r.bodyPart:''));if(+r.lostDays)cons.push('- روز کاری از دست‌رفته: '+nd(r.lostDays));if(+r.cost)cons.push('- خسارت مالی: '+nd(r.cost)+' ریال');
+ set('cons',cons.join('\n'));
+ let an=[];FISH_BRANCHES.forEach(b=>{const t=ln((a.fishbone||{})[b.key]);if(t.length)an.push('- '+b.name+': '+t.join('، '))});
+ const wy=[1,2,3,4,5].map(i=>(a.why||{})['w'+i]).filter(Boolean);
+ if(wy.length)an.push('۵ چرا: '+wy.map((x,i)=>nd(i+1)+') '+x).join(' ← '));
+ set('ana',an.join('\n'));
+ set('root',r.rootCause||(a.why||{}).root||(a.result||{}).rootCause);
+ const sa=S('act'),rs=(a.result||{}),rows=[];
+ ln(r.corrective||rs.corrective).forEach(x=>rows.push([x,'اصلاحی','','','']));
+ ln(r.preventive||rs.preventive).forEach(x=>rows.push([x,'پیشگیرانه','','','']));
+ if(sa&&rows.length)sa.rows=rows;
+ toast('✅ اطلاعات حادثه درج شد؛ بازبینی کنید');rwDraw();
+}
+
 const SPECIAL={
  dash:{t:'داشبورد',i:'🏠',ren:()=>me.role==='worker'?dashWorker():dashMgmt()},
  kpi:{t:'شاخص‌ها',i:'📈',ren:kpiPage},
@@ -7432,11 +7638,12 @@ const SPECIAL={
  perms:{t:'کنترل دسترسی‌ها',i:'🔐',ren:permsPage},
  trends:{t:'روند و مقایسه',i:'📉',ren:trendsPage},
  aiimg:{t:'تحلیل عکس با هوش مصنوعی',i:'🤖',ren:aiImgPage},
+ rptwrite:{t:'گزارش‌نویسی',i:'📝',ren:rwPage},
  settings:{t:'تنظیمات',i:'⚙️',ren:settingsPage}
 };
 const NAV=[
  {g:'خانه',items:['dash']},
- {g:'گزارشگری و پیگیری',items:['incidents','unsafe','aiimg','actions']},
+ {g:'گزارشگری و پیگیری',items:['incidents','unsafe','aiimg','actions','rptwrite']},
  {g:'ارزیابی و کنترل خطر',items:['risks','inspections','ptw','loto','confined','heightWork','siteVisit']},
  {g:'مدیریت تغییر و تجهیزات',items:['moc','equipCert']},
  {g:'نظام آراستگی 5S',items:['s5']},
